@@ -306,7 +306,7 @@ object Envios {
             return
         }
         runCatching {
-            val sms = ctx.getSystemService(SmsManager::class.java)
+            val sms = Compat.sms(ctx)
             sms.sendMultipartTextMessage(c.numero, null, sms.divideMessage(texto), null, null)
         }.onSuccess { Registro.anotar(ctx, "SMS enviado a ${c.etiqueta}") }
             .onFailure { Registro.anotar(ctx, "Falló el SMS a ${c.etiqueta}: ${it.message}") }
@@ -368,7 +368,7 @@ object Envios {
  * Pantalla de envío por WhatsApp: casillas por contacto, envío "uno por uno" que se retoma al volver
  * (desde Recientes o desde la notificación de progreso) y opción de elegir varios chats dentro de WhatsApp.
  */
-class EnviarWhatsappActivity : Activity() {
+class EnviarWhatsappActivity : ActividadBase() {
     private var r: Recordatorio? = null
     private var motivo = Envios.AHORA
     private var pospuesto = false

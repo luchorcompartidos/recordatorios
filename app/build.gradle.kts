@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         applicationId = "com.misrecordatorios.app"
-        minSdk = 34          // Android 14
+        minSdk = 29          // Android 10 (compatibilidad en Compat.kt)
         targetSdk = 35
         versionCode = numeroCompilacion
         // Lo define el workflow según el tag (ej. 1.1.0); en compilaciones de prueba queda "prueba-N".
@@ -50,6 +50,9 @@ android {
         jvmTarget = "17"
     }
     lint {
+        // Solo NewApi: lo revisa el paso "Revisar funciones nuevas" de compilar.yml (funciones de Android
+        // más nuevas que la mínima, Android 10, sin protegerlas con SDK_INT; ver Compat.kt).
+        checkOnly += "NewApi"
         abortOnError = false
         checkReleaseBuilds = false
     }

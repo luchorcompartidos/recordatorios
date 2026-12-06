@@ -197,7 +197,7 @@ private fun Activity.elegirPlazo(id: Int, alCerrar: (Boolean) -> Unit) {
 const val EXTRA_PERSONALIZADO = "personalizado"
 
 /** Ventanita que se abre desde "Posponer…" (o "Posponer personalizado…") en la notificación. */
-class PosponerActivity : Activity() {
+class PosponerActivity : ActividadBase() {
     override fun onCreate(estado: Bundle?) {
         super.onCreate(estado)
         val id = intent.getIntExtra(Programador.EXTRA_ID, -1)
@@ -207,7 +207,7 @@ class PosponerActivity : Activity() {
 }
 
 /** Pantalla de alarma: aparece sobre la pantalla bloqueada. */
-class AlarmaActivity : Activity() {
+class AlarmaActivity : ActividadBase() {
     private var recId = -1   // id del recordatorio (no confundir con el id de una vista)
 
     override fun onCreate(estado: Bundle?) {
@@ -283,7 +283,7 @@ class AlarmaActivity : Activity() {
 }
 
 /** Pantalla principal: lista de recordatorios. */
-class MainActivity : Activity() {
+class MainActivity : ActividadBase() {
     private lateinit var lista: LinearLayout
     private lateinit var aviso: TextView
 
@@ -350,9 +350,7 @@ class MainActivity : Activity() {
         }
         Notificador.crearCanales(this)
         Contactos.cargarTachado(this)
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        }
+        Compat.pedirNotificaciones(this)
         if (estado == null) ofrecerCarpetaInicial()
     }
 
@@ -411,16 +409,15 @@ class MainActivity : Activity() {
 
     private fun revisarPermisos() {
         val nm = getSystemService(NotificationManager::class.java)
-        val am = getSystemService(AlarmManager::class.java)
         when {
             !nm.areNotificationsEnabled() -> mostrarAviso("Las notificaciones están desactivadas. Tocá acá para activarlas.") {
                 startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
             }
-            !am.canScheduleExactAlarms() -> mostrarAviso("Falta el permiso de alarmas exactas. Tocá acá para habilitarlo.") {
+            !Compat.alarmasExactas(this) -> mostrarAviso("Falta el permiso de alarmas exactas. Tocá acá para habilitarlo.") {
                 startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
             }
-            usaAlarmas() && !nm.canUseFullScreenIntent() ->
+            usaAlarmas() && !Compat.pantallaCompleta(this) ->
                 mostrarAviso("Para que las alarmas aparezcan a pantalla completa falta un permiso. Tocá acá para habilitarlo.") {
                     startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName")))
                 }
@@ -1048,7 +1045,7 @@ class MainActivity : Activity() {
 const val EXTRA_REPLICAR = "replicar"
 
 /** Crear, editar o replicar un recordatorio. */
-class EditarActivity : Activity() {
+class EditarActivity : ActividadBase() {
     private var original: Recordatorio? = null
     private var replica = false
     private var pendienteOrigen = -1   // si viene de la pestaña Pendientes, se elimina de ahí al guardar

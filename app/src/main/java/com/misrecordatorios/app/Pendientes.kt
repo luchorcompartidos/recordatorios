@@ -68,7 +68,7 @@ object Pendientes {
 }
 
 /** Carga o edición de un Pendiente: Guardar, Crear Recordatorio y Borrar. */
-class PendienteActivity : Activity() {
+class PendienteActivity : ActividadBase() {
     private var id = -1
     private lateinit var etTitulo: EditText
     private lateinit var etNota: EditText

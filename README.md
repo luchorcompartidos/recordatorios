@@ -1,4 +1,4 @@
-# Recordatorios (Android 14+)
+# Recordatorios (Android 10+)
 
 App nativa y liviana de recordatorios con notificaciones de Android. Funciona sin internet y sin servidor.
 Se compila sola en GitHub Actions: no hace falta Android Studio.

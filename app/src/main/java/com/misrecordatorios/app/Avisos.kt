@@ -43,13 +43,13 @@ object Programador {
     private fun alarmaEn(ctx: Context, momento: Long, pi: PendingIntent, despertador: Boolean): String {
         val am = ctx.getSystemService(AlarmManager::class.java)
         return when {
-            despertador && am.canScheduleExactAlarms() -> {
+            despertador && Compat.alarmasExactas(ctx) -> {
                 val ver = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 am.setAlarmClock(AlarmManager.AlarmClockInfo(momento, ver), pi)
                 "despertador"
             }
-            am.canScheduleExactAlarms() -> {
+            Compat.alarmasExactas(ctx) -> {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, momento, pi)
                 "exacta"
             }

@@ -88,6 +88,20 @@ jobs:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: gradle assembleRelease --no-daemon
 
+      # El compilador de Kotlin no avisa si se usa una función de Android más nueva que minSdk (Android 10):
+      # si lint encuentra alguna sin proteger con SDK_INT (ver Compat.kt), no se publica nada.
+      - name: Revisar funciones nuevas
+        run: |
+          gradle :app:lintRelease --no-daemon
+          r=app/build/reports/lint-results-release.xml
+          n=$(grep -c 'id="NewApi"' "$r" || true)
+          if [ "${n:-0}" -gt 0 ]; then
+            grep -A3 'id="NewApi"' "$r" | grep -E 'message=|file=|line=' || true
+            echo "::error::$n uso(s) de funciones más nuevas que la versión mínima (Android 10)."
+            exit 1
+          fi
+          echo "Sin funciones más nuevas que Android 10."
+
       - name: Guardar APK de prueba
         if: env.TIPO == 'prueba'
         uses: actions/upload-artifact@v4

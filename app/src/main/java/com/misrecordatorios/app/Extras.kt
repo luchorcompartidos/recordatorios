@@ -328,11 +328,12 @@ object Apariencia {
             OSCURO -> android.app.UiModeManager.MODE_NIGHT_YES
             else -> android.app.UiModeManager.MODE_NIGHT_AUTO
         }
-        ctx.getSystemService(android.app.UiModeManager::class.java)?.setApplicationNightMode(m)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) ctx.getSystemService(android.app.UiModeManager::class.java)?.setApplicationNightMode(m)
+        else (ctx as? Activity)?.recreate()   // Android 10-11: cada pantalla aplica el tema al crearse (ActividadBase)
     }
 }
 
-class AjustesActivity : Activity() {
+class AjustesActivity : ActividadBase() {
     private lateinit var estadoCopia: TextView
 
     override fun onCreate(estado: Bundle?) {
