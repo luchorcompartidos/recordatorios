@@ -491,22 +491,21 @@ class AjustesActivity : ActividadBase() {
             val n = VersionGitHub.nueva(this)
             val ult = VersionGitHub.guardadas(this).firstOrNull()
             estadoVersion.text = "Versión instalada: $version" + when {
-                n != null -> "\nHay una versión nueva: ${n.tag} (${VersionGitHub.fecha(n.fecha)})"
-                ult != null -> "\nÚltima publicada: ${ult.tag} (${VersionGitHub.fecha(ult.fecha)})"
-                else -> ""
+                n != null -> "\nHay una versión nueva: ${n.tag}${VersionGitHub.cuando(n)}"
+                ult != null -> "\nÚltima publicada: ${ult.tag}${VersionGitHub.cuando(ult)}" +
+                    (if (VersionGitHub.mismaVersion(ult.tag, version)) " — está al día" else "")
+                else -> "\nÚltima publicada: sin datos (requiere conexión)"
             }
         }
         refrescarVersion()
         VersionGitHub.consultar(this) { if (!isFinishing) refrescarVersion() }
         boton("Versión y actualizaciones") { VersionGitHub.consultar(this, forzar = true) { if (!isFinishing) { refrescarVersion(); VersionGitHub.dialogo(this, temaDialogo()) } } }
-        boton("Descargar instalador de la última versión") { VersionGitHub.descargar(this, VersionGitHub.guardadas(this).firstOrNull()) }
+        boton("Descargar e instalar la última versión") { Actualizador.descargarUltima(this) }
         boton("Ver cambios (ChangeLog)") {
-            AlertDialog.Builder(this, temaDialogo())
-                .setTitle("Historial de cambios")
-                .setMessage(Cambios.texto())
-                .setPositiveButton("Cerrar", null)
-                .show()
+            VersionGitHub.consultar(this, forzar = true) { if (!isFinishing) { refrescarVersion(); VersionGitHub.changelog(this, temaDialogo()) } }
         }
+        texto("Link fijo a la última versión (para compartir o abrir desde el navegador):\n${VersionGitHub.LINK_ULTIMA}")
+            .setTextIsSelectable(true)
 
         val desplazable = ScrollView(this).apply { addView(raiz) }
         setContentView(desplazable)

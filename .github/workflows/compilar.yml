@@ -7,11 +7,15 @@ name: Compilar APK
 #   - "[minor]" en el mensaje:  v1.1.2 -> v1.2.0
 #   - "[major]" en el mensaje:  v1.2.0 -> v2.0.0
 # El número va compilado en la app (versionName). La app lee las Releases para mostrar el
-# Changelog y avisar si hay una versión nueva, con link al instalador (.apk adjunto).
+# Changelog y avisar si hay una versión nueva; la descarga e instala desde el aviso.
+# Cada Release lleva dos instaladores iguales: recordatorios-X.Y.Z.apk y recordatorios.apk (nombre fijo:
+# https://github.com/luchorcompartidos/recordatorios/releases/latest/download/recordatorios.apk baja siempre la última).
+# Un push que solo cambia documentos (.md) no corre el flujo (para correrlo igual: Run workflow).
 
 on:
   push:
     branches: [ main ]
+    paths-ignore: [ '**.md' ]
   workflow_dispatch:
     inputs:
       marca:
@@ -117,9 +121,10 @@ jobs:
         run: |
           V="$VERSION_NAME"
           cp app/build/outputs/apk/release/app-release.apk "recordatorios-$V.apk"
+          cp app/build/outputs/apk/release/app-release.apk "recordatorios.apk"
           git tag "v$V"
           git push origin "v$V"
-          gh release create "v$V" "recordatorios-$V.apk" \
+          gh release create "v$V" "recordatorios-$V.apk" "recordatorios.apk" \
             --title "Recordatorios $V" \
             --notes "$(git log -1 --pretty=%s | sed -E 's/ *\[(patch|minor|major)\]//g')" \
             --latest

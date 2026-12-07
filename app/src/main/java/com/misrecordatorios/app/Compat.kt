@@ -70,6 +70,12 @@ abstract class ActividadBase : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Actualizador.visibles++
         if (!Compat.temaPorSistema && temaAplicado != null && temaAplicado != Apariencia.modo(this)) recreate()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Actualizador.visibles = (Actualizador.visibles - 1).coerceAtLeast(0)
     }
 }

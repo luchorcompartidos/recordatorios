@@ -351,7 +351,22 @@ class MainActivity : ActividadBase() {
         Notificador.crearCanales(this)
         Contactos.cargarTachado(this)
         Compat.pedirNotificaciones(this)
+        VersionGitHub.programarRevision(this)
         if (estado == null) ofrecerCarpetaInicial()
+        atenderDescarga(intent)
+    }
+
+    override fun onNewIntent(nuevo: Intent) {
+        super.onNewIntent(nuevo)
+        setIntent(nuevo)
+        atenderDescarga(nuevo)
+    }
+
+    /** Desde la notificación «Hay una versión nueva»: descarga la última e instala. */
+    private fun atenderDescarga(i: Intent?) {
+        if (i == null || !i.getBooleanExtra(VersionGitHub.EXTRA_DESCARGAR, false)) return
+        i.removeExtra(VersionGitHub.EXTRA_DESCARGAR)
+        Actualizador.descargarUltima(this)
     }
 
     @Deprecated("API de plataforma")
@@ -392,14 +407,16 @@ class MainActivity : ActividadBase() {
         VersionGitHub.consultar(this) { if (!isFinishing) mostrarAvisoVersion() }
     }
 
-    /** Franja "Hay una versión nueva": al tocarla abre el diálogo con la descarga del instalador. */
+    /** Franja "Hay una versión nueva": tocarla descarga e instala; mantenerla presionada muestra el detalle. */
     private fun mostrarAvisoVersion() {
         val v = findViewById<TextView>(R.id.avisoVersion)
         val n = VersionGitHub.nueva(this)
         if (n == null) { v.visibility = View.GONE; return }
-        v.text = "Hay una versión nueva (${n.tag}). Tocá acá para descargar el instalador."
+        v.text = "Hay una versión nueva (${n.tag}; tenés la ${VersionGitHub.instalada(this)}). " +
+            "Tocá acá para descargarla e instalarla."
         v.visibility = View.VISIBLE
-        v.setOnClickListener { VersionGitHub.dialogo(this, temaDialogo()) }
+        v.setOnClickListener { Actualizador.descargar(this, n) }
+        v.setOnLongClickListener { VersionGitHub.dialogo(this, temaDialogo()); true }
     }
 
     override fun onRequestPermissionsResult(codigo: Int, permisos: Array<out String>, resultados: IntArray) {

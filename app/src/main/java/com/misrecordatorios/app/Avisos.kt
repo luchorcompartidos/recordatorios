@@ -595,5 +595,10 @@ object Estados {
 }
 
 class ArranqueReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) = Programador.reprogramarTodos(ctx)
+    override fun onReceive(ctx: Context, intent: Intent) {
+        Programador.reprogramarTodos(ctx)
+        VersionGitHub.programarRevision(ctx)
+        // Recién actualizada: se borran los instaladores bajados y el aviso de versión nueva.
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Actualizador.limpiar(ctx)
+    }
 }
