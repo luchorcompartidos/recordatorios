@@ -14,6 +14,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.widget.AdapterView
@@ -282,6 +284,9 @@ class AlarmaActivity : ActividadBase() {
     }
 }
 
+/** Cada cuánto se busca una versión nueva mientras la lista queda abierta (ESTANDAR-VERSIONES.md). */
+private const val CADA_30_MIN = 30 * 60_000L
+
 /** Pantalla principal: lista de recordatorios. */
 class MainActivity : ActividadBase() {
     private lateinit var lista: LinearLayout
@@ -404,7 +409,23 @@ class MainActivity : ActividadBase() {
         revisarPermisos()
         mostrarLista()
         mostrarAvisoVersion()
+        // Versión nueva: al abrir y al volver (como mucho cada 10 min) y cada 30 min mientras la lista está a la vista.
         VersionGitHub.consultar(this) { if (!isFinishing) mostrarAvisoVersion() }
+        relojVersion.removeCallbacks(consultaPeriodica)
+        relojVersion.postDelayed(consultaPeriodica, CADA_30_MIN)
+    }
+
+    override fun onPause() {
+        relojVersion.removeCallbacks(consultaPeriodica)
+        super.onPause()
+    }
+
+    private val relojVersion = Handler(Looper.getMainLooper())
+    private val consultaPeriodica = object : Runnable {
+        override fun run() {
+            VersionGitHub.consultar(this@MainActivity) { if (!isFinishing) mostrarAvisoVersion() }
+            relojVersion.postDelayed(this, CADA_30_MIN)
+        }
     }
 
     /** Franja "Hay una versión nueva": tocarla descarga e instala; mantenerla presionada muestra el detalle. */

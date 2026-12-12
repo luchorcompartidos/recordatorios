@@ -12,7 +12,7 @@
 | URL publicada | APK en Releases: `recordatorios-X.Y.Z.apk` + `recordatorios.apk` (nombre fijo). Link fijo a la última: https://github.com/luchorcompartidos/recordatorios/releases/latest/download/recordatorios.apk (Mi Panel busca la última Release) |
 | Tipo | Android APK (Kotlin nativo, compilado en GitHub Actions) |
 | Estado | En uso |
-| Última versión (Release) | **v1.2.5** — 2026-12-06 |
+| Última versión (Release) | **v1.3.0** — 2026-12-12 |
 | Se conecta con | WhatsApp y SMS (avisos a contactos) · a futuro núcleo `luchorcompartidos/nucleo-android` |
 | Dispositivos viejos (Android 5/6) | No — un solo APK desde **Android 10** (v1.2.4), sin perjudicar a los celulares nuevos; no se busca llegar a Android 5/6. Lo aprendido va a la sección 7 de `plantilla/APK-DISPOSITIVOS-VIEJOS.md` (repo home), solo si cambia algo de compatibilidad |
 | Guías del repo home que aplican | `ESTANDAR-VERSIONES.md` (es la referencia del «APK nativo (Kotlin)») · `APK-DISPOSITIVOS-VIEJOS.md` sección 7 solo si cambia la compatibilidad |
@@ -24,9 +24,10 @@
 - En curso: — (no se toca el código hasta que Mensajes v0.0.9 esté probado en el celular).
 - Aparte (v1.2.4): mínimo bajado a Android 10 con un solo APK. *Falta probar en un equipo con Android 10–13.* Al migrar al núcleo, sus controles por versión (núcleo 0.10.0+) reemplazan los de `Compat.kt`.
 - Aparte (v1.2.5): aviso de versión nueva con descarga e instalación desde la app (franja en la lista, notificación en segundo plano y Ajustes). Changelog de Ajustes ahora desde las Releases (se quitó el texto fijo con la numeración vieja 1.0–2.4). *Falta probar la actualización real cuando salga la próxima versión.*
+- Aparte (v1.3.0, etapa 6 del estándar de actualización): la lista consulta al abrir, al volver (mínimo 10 min entre consultas) y **cada 30 min mientras queda a la vista**. *Falta la prueba del usuario.*
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
-1. Instalar la v1.2.5 en el celular (desde el link fijo o la Release) y revisar Ajustes → Acerca de: «Versión instalada: 1.2.5 — está al día» y Changelog con v1.2.5 arriba. Con la próxima Release, probar el aviso: franja en la lista y/o notificación → «Descargar e instalar» (la primera vez Android pide «Permitir de esta fuente»). Si se puede, probar también en un equipo con Android 10–13.
+1. Probar la actualización desde la app — listo cuando: con la v1.2.5 instalada y la app abierta, aparece la franja de la v1.3.0 (al abrir, al volver o a los 30 min) y se baja e instala; después, Ajustes → Acerca de dice «1.3.0 — está al día» con la v1.3.0 arriba en el Changelog. Detalle: franja en la lista y/o notificación → «Descargar e instalar» (la primera vez Android pide «Permitir de esta fuente»). Si se puede, probar también en un equipo con Android 10–13.
 2. Al migrar al núcleo: llevar `Actualizador` (descarga e instalación) al núcleo o, si el núcleo ya tiene uno, unificar.
 3. Esperar que se pruebe Mensajes v0.0.9 (prueba del núcleo en uso real).
 4. Migrar en partes, con Release por parte: (a) submódulo `nucleo/` + `submodules: true` en `compilar.yml`; (b) reemplazar `Avisos.kt` (Programador, Ajustes, Notificador, receivers) y `Posposicion`/`Registro` por los del núcleo, con un `Manejador` propio; (c) `Version.kt` → `VersionGitHub` del núcleo (conservar la vía alternativa de `releases/latest`, la revisión en segundo plano y `Actualizador`).
@@ -44,6 +45,7 @@
 - 2026-11-17 Diseño «Agenda» (propuesta C) con tema claro/oscuro (por defecto el del sistema) y opción en Ajustes.
 - 2026-11-23 Se migrará al núcleo `nucleo-android` en etapa aparte, cuando esté probado en Mensajes.
 - 2026-12-06 Un solo APK desde Android 10 (antes Android 14) — más equipos, sin perjudicar a los nuevos: solo controles por `SDK_INT`.
+- 2026-12-12 Con la lista a la vista, consulta de versión nueva cada 30 min (`Handler` en `MainActivity`, se corta en `onPause`), además de al abrir y al volver (estándar «Actualización según la plataforma»).
 - 2026-12-06 Actualizar desde la app: descarga con DownloadManager + instalador de Android (permiso `REQUEST_INSTALL_PACKAGES`); revisión cada 12 h con notificación (una vez por versión); el único Changelog es el de las Releases; cada Release suma `recordatorios.apk` (link fijo a la última).
 
 ## 5. Datos técnicos de esta app
