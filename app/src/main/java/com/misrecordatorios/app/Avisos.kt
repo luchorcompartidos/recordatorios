@@ -23,6 +23,17 @@ object Programador {
     const val EXTRA_CODIGO = "codigo"
     const val EXTRA_PREVIO = "previo"
     const val MINUTOS_PREVIO = 15L
+    const val EXTRA_ANTICIPO = "anticipo"
+
+    /** Alarma de un aviso anticipado (posición 0 a 2). Códigos negativos: no chocan con los de arriba. */
+    private fun pendienteAnticipo(ctx: Context, id: Int, pos: Int): PendingIntent {
+        val i = Intent(ctx, AlarmaReceiver::class.java)
+            .setAction("com.misrecordatorios.ANTICIPO")
+            .putExtra(EXTRA_ID, id)
+            .putExtra(EXTRA_ANTICIPO, pos)
+        return PendingIntent.getBroadcast(ctx, -(id * 4 + pos + 1), i,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
 
     /** Tres alarmas posibles por recordatorio: la del momento, la de la posposición y el aviso previo a contactos. */
     private fun pendiente(ctx: Context, id: Int, pospuesto: Boolean, previo: Boolean = false): PendingIntent {
@@ -69,6 +80,15 @@ object Programador {
         if (previo > System.currentTimeMillis() && Envios.destinatarios(ctx, r).isNotEmpty()) {
             alarmaEn(ctx, previo, pendiente(ctx, r.id, false, previo = true), false)
         }
+        // Avisos anticipados: solo los que todavía no pasaron (los relativos se renuevan con cada repetición).
+        val ahora = System.currentTimeMillis()
+        r.anticipaciones.take(Anticipacion.MAXIMO).forEachIndexed { pos, a ->
+            val m = a.momento(r.proxima)
+            if (m > ahora) {
+                alarmaEn(ctx, m, pendienteAnticipo(ctx, r.id, pos), false)
+                if (registrar) Registro.anotar(ctx, "#${r.id} aviso anticipado (${a.texto()}) para ${Formato.completo(m)}")
+            }
+        }
         if (registrar) Registro.anotar(ctx, "#${r.id} «${r.titulo}» programado para ${Formato.completo(r.proxima)} ($modo)")
     }
 
@@ -102,6 +122,7 @@ object Programador {
         val am = ctx.getSystemService(AlarmManager::class.java)
         am.cancel(pendiente(ctx, id, false))
         am.cancel(pendiente(ctx, id, false, previo = true))
+        for (pos in 0 until Anticipacion.MAXIMO) am.cancel(pendienteAnticipo(ctx, id, pos))
         if (incluirPospuesto) am.cancel(pendiente(ctx, id, true))
     }
 
@@ -238,6 +259,29 @@ object Notificador {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.activeNotifications.filter { it.id == id }.forEach { nm.cancel(it.tag, it.id) }
         nm.cancel(id)
+    }
+
+    /** Aviso anticipado: notificación común, sin quitar la del recordatorio (si quedó alguna). */
+    fun mostrarAnticipo(ctx: Context, r: Recordatorio, a: Anticipacion) {
+        crearCanales(ctx)
+        val abrir = PendingIntent.getActivity(ctx, r.id,
+            Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val texto = "Aviso anticipado: " + Formato.completo(r.proxima) +
+            (if (a.fija) "" else " (${a.texto()})") + if (r.nota.isBlank()) "" else "\n${r.nota}"
+        val n = Notification.Builder(ctx, CANAL)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle(r.titulo)
+            .setContentText(texto)
+            .setStyle(Notification.BigTextStyle().bigText(texto))
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setShowWhen(true)
+            .setWhen(System.currentTimeMillis())
+            .setContentIntent(abrir)
+            .setAutoCancel(true)
+            .build()
+        ctx.getSystemService(NotificationManager::class.java).notify("a${System.currentTimeMillis()}", r.id, n)
     }
 
     /** Al posponer: la notificación sigue en la bandeja, sin sonido, indicando hasta cuándo. */
@@ -385,7 +429,8 @@ object Formato {
 
     fun detalle(r: Recordatorio): String {
         return (if (r.activo) "" else "Vencido: ") + completo(r.proxima) + extra(r) +
-            (if (r.alarma) " · Alarma" else "") + (if (r.sinSms) " · SMS anulado" else "")
+            (if (r.alarma) " · Alarma" else "") + (if (r.sinSms) " · SMS anulado" else "") +
+            (if (r.anticipaciones.isEmpty()) "" else " · Avisos previos: ${r.anticipaciones.size}")
     }
 
     /** Etiqueta corta de la repetición para la lista ("Mensual", "Semanal"…), o "" si no se repite. */
@@ -419,6 +464,20 @@ class AlarmaReceiver : BroadcastReceiver() {
         val r = Repositorio.obtener(ctx, intent.getIntExtra(Programador.EXTRA_ID, -1)) ?: return
         if (r.archivado || r.cumplido) return
         val pospuesto = intent.getBooleanExtra(Programador.EXTRA_POSPUESTO, false)
+        val pos = intent.getIntExtra(Programador.EXTRA_ANTICIPO, -1)
+        if (pos >= 0) {
+            val a = r.anticipaciones.getOrNull(pos)
+            val ahora = System.currentTimeMillis()
+            val m = a?.momento(r.proxima) ?: 0L
+            // Ignora si se editó o quitó, si todavía no corresponde o si ya pasó hace mucho.
+            if (a == null || !r.activo || m > ahora + 60_000 || m < ahora - 30 * 60_000) {
+                Registro.anotar(ctx, "#${r.id} aviso anticipado ignorado (ya no corresponde)")
+                return
+            }
+            Registro.anotar(ctx, "#${r.id} aviso anticipado (${a.texto()})")
+            Notificador.mostrarAnticipo(ctx, r, a)
+            return
+        }
         if (intent.getBooleanExtra(Programador.EXTRA_PREVIO, false)) {
             val falta = r.proxima - System.currentTimeMillis()
             if (!r.activo || falta <= 0 || falta > (Programador.MINUTOS_PREVIO + 1) * 60_000) {

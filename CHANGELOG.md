@@ -2,6 +2,7 @@
 
 > Historial (lo más nuevo arriba). Pasado tal cual desde DESARROLLO.md al migrar a CLAUDE.md (2026-12-12).
 
+- v1.3.1 2026-12-15 — Avisos anticipados: hasta 3 por recordatorio (X minutos/horas/días antes o fecha y hora específica), editables; los relativos se renuevan con cada repetición.
 - v1.3.0 2026-12-12 — Con la lista abierta, busca versión nueva cada 30 min (además de al abrir y al volver). Repo migrado a `CLAUDE.md`.
 - v1.2.5 2026-12-06 — Aviso de versión nueva con descarga e instalación desde la app; Changelog solo desde Releases; link fijo `recordatorios.apk`.
 - v1.2.4 2026-12-06 — Un solo APK desde Android 10 (`Compat.kt`, `ActividadBase`) y control de funciones nuevas en el CI.

@@ -52,7 +52,8 @@ data class Recordatorio(
     var omitirSmsAhora: Boolean = false,   // no enviar el SMS de la hora exacta del evento
     var convertirSms: Boolean = false,     // en SMS, convertir caracteres que fuerzan Unicode
     var origen: Int = 0,            // en un cumplido de una ocurrencia: id del recordatorio que se repite
-    var apagado: Boolean = false    // cumplido "apagado" a mano: se ve en gris
+    var apagado: Boolean = false,   // cumplido "apagado" a mano: se ve en gris
+    var anticipaciones: MutableList<Anticipacion> = mutableListOf()  // avisos anticipados (hasta 3)
 ) {
     /** Cumplido después del DÍA del vencimiento (cumplirlo ese mismo día, a cualquier hora, cuenta como a tiempo). */
     val cumplidoVencido get() = cumplido && Calculo.zdt(cumplidoEn).toLocalDate().isAfter(Calculo.zdt(ocurrencia).toLocalDate())
@@ -69,6 +70,7 @@ data class Recordatorio(
         .put("cumpl", cumplido).put("cumplEn", cumplidoEn).put("ocurr_c", ocurrencia)
         .put("arch", archivado).put("revisar", revisar).put("ultVez", ultimaVez)
         .put("omPrev", omitirSmsPrevio).put("omAhora", omitirSmsAhora).put("convSms", convertirSms).put("origen", origen).put("apagado", apagado)
+        .put("antic", JSONArray(anticipaciones.map { it.aJson() }))
         .apply { contactos?.let { put("contactos", JSONArray(it.toList())) } }
 
     companion object {
@@ -103,9 +105,45 @@ data class Recordatorio(
                 omitirSmsAhora = o.optBoolean("omAhora", false),
                 convertirSms = o.optBoolean("convSms", false),
                 origen = o.optInt("origen", 0),
-                apagado = o.optBoolean("apagado", false)
+                apagado = o.optBoolean("apagado", false),
+                anticipaciones = o.optJSONArray("antic")?.let { a ->
+                    MutableList(a.length()) { Anticipacion.desdeJson(a.getJSONObject(it)) }.take(Anticipacion.MAXIMO).toMutableList()
+                } ?: mutableListOf()
             )
         }
+    }
+}
+
+/**
+ * Aviso anticipado de un recordatorio. [unidad]: "m" minutos, "h" horas, "d" días antes (relativo: se
+ * renueva solo con cada repetición) o "f" = fecha y hora fija [momentoFijo] (suena una sola vez).
+ * Una vez que su momento pasa queda "cumplido"; se puede editar o quitar (máximo [MAXIMO] por recordatorio).
+ */
+data class Anticipacion(val unidad: String, val cantidad: Int = 0, val momentoFijo: Long = 0) {
+    val fija get() = unidad == FIJA
+
+    fun momento(proxima: Long): Long = if (fija) momentoFijo else proxima - cantidad * when (unidad) {
+        "m" -> 60_000L
+        "h" -> 3_600_000L
+        else -> 86_400_000L
+    }
+
+    /** Cumplido: su momento ya pasó o el recordatorio ya no suena. */
+    fun cumplida(r: Recordatorio, ahora: Long = System.currentTimeMillis()) =
+        !r.activo || r.cumplido || r.archivado || momento(r.proxima) <= ahora
+
+    fun texto(): String = if (fija) "El " + Formato.completo(momentoFijo) else "$cantidad " + when (unidad) {
+        "m" -> if (cantidad == 1) "minuto" else "minutos"
+        "h" -> if (cantidad == 1) "hora" else "horas"
+        else -> if (cantidad == 1) "día" else "días"
+    } + " antes"
+
+    fun aJson(): JSONObject = JSONObject().put("u", unidad).put("n", cantidad).put("t", momentoFijo)
+
+    companion object {
+        const val FIJA = "f"
+        const val MAXIMO = 3
+        fun desdeJson(o: JSONObject) = Anticipacion(o.optString("u", "m"), o.optInt("n", 0), o.optLong("t", 0))
     }
 }
 

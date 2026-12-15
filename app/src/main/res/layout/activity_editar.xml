@@ -86,6 +86,13 @@
             android:layout_marginTop="16dp"
             android:text="Sonar como alarma (pantalla completa, sonido hasta que respondas)" />
 
+        <LinearLayout
+            android:id="@+id/filaAnticipos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical" />
+
         <Button
             android:id="@+id/btnContactos"
             android:layout_width="match_parent"

@@ -1108,6 +1108,117 @@ class EditarActivity : ActividadBase() {
     private lateinit var tvSmsBloqueo: TextView
     private var smsTocado = false
     private var msInicial = 0L
+    private lateinit var filaAnticipos: LinearLayout
+    private val anticipos = mutableListOf<Anticipacion>()
+
+    /** Avisos anticipados: hasta 3; cada uno se edita o se quita (los cumplidos se pueden reconfigurar). */
+    private fun armarAnticipos() {
+        filaAnticipos.removeAllViews()
+        filaAnticipos.addView(TextView(this).apply {
+            text = "Avisos anticipados (${anticipos.size} de ${Anticipacion.MAXIMO})"
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        val ms = fechaHora.toInstant().toEpochMilli()
+        val ahora = System.currentTimeMillis()
+        val repite = repeticionElegida() != Repeticion.NINGUNA
+        anticipos.forEachIndexed { i, a ->
+            val m = a.momento(ms)
+            val estado = when {
+                m <= ahora && (a.fija || !repite) -> " — cumplido (editalo para volver a usarlo)"
+                m <= ahora -> " — se renueva con la próxima repetición"
+                a.fija -> ""
+                else -> " (${Formato.completo(m)})"
+            }
+            filaAnticipos.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                addView(TextView(this@EditarActivity).apply {
+                    text = "• " + a.texto() + estado
+                    if (m <= ahora && (a.fija || !repite)) alpha = 0.6f
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(Button(this@EditarActivity, null, android.R.attr.borderlessButtonStyle).apply {
+                    text = "Editar"
+                    setOnClickListener { editarAnticipo(i) }
+                })
+                addView(Button(this@EditarActivity, null, android.R.attr.borderlessButtonStyle).apply {
+                    text = "Quitar"
+                    setOnClickListener { anticipos.removeAt(i); armarAnticipos() }
+                })
+            })
+        }
+        if (anticipos.size < Anticipacion.MAXIMO) filaAnticipos.addView(Button(this).apply {
+            text = "+ Agregar aviso anticipado"
+            setOnClickListener { editarAnticipo(-1) }
+        })
+    }
+
+    /** Diálogo para crear ([pos] = -1) o editar un aviso anticipado. */
+    private fun editarAnticipo(pos: Int) {
+        val actual = anticipos.getOrNull(pos)
+        val unidades = listOf("m", "h", "d", Anticipacion.FIJA)
+        val sp = spinner(listOf("Minutos antes", "Horas antes", "Días antes", "Fecha y hora específica"))
+        val et = EditText(this).apply { hint = "Cantidad"; inputType = InputType.TYPE_CLASS_NUMBER }
+        var fija = ZonedDateTime.now().withSecond(0).withNano(0).plusHours(1)
+        if (actual != null) {
+            sp.setSelection(unidades.indexOf(actual.unidad).coerceAtLeast(0))
+            if (actual.fija) fija = Calculo.zdt(actual.momentoFijo) else et.setText(actual.cantidad.toString())
+        } else et.setText("15")
+        val btnF = Button(this); val btnH = Button(this)
+        fun pintar() { val m = fija.toInstant().toEpochMilli(); btnF.text = Formato.fecha(m); btnH.text = Formato.hora(m) }
+        pintar()
+        btnF.setOnClickListener {
+            DatePickerDialog(this, { _, a, mes, d ->
+                fija = ZonedDateTime.of(LocalDate.of(a, mes + 1, d), fija.toLocalTime(), fija.zone); pintar()
+            }, fija.year, fija.monthValue - 1, fija.dayOfMonth).show()
+        }
+        btnH.setOnClickListener {
+            elegirHora(fija.toLocalTime()) { t -> fija = ZonedDateTime.of(fija.toLocalDate(), t, fija.zone); pintar() }
+        }
+        val filaFija = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(btnF, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f))
+            addView(btnH, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        fun visibles() {
+            val esFija = sp.selectedItemPosition == 3
+            et.visibility = if (esFija) View.GONE else View.VISIBLE
+            filaFija.visibility = if (esFija) View.VISIBLE else View.GONE
+        }
+        sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, i: Int, id: Long) = visibles()
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        visibles()
+        val vista = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 16, 48, 0)
+            addView(sp); addView(et); addView(filaFija)
+        }
+        val dlg = AlertDialog.Builder(this, temaDialogo())
+            .setTitle(if (actual == null) "Nuevo aviso anticipado" else "Editar aviso anticipado")
+            .setView(vista)
+            .setPositiveButton("Aceptar", null)
+            .setNegativeButton("Cancelar", null)
+            .show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val u = unidades[sp.selectedItemPosition]
+            val nueva = if (u == Anticipacion.FIJA) {
+                val m = fija.toInstant().toEpochMilli()
+                if (m <= System.currentTimeMillis()) { aviso("Elegí una fecha y hora futura"); return@setOnClickListener }
+                if (repeticionElegida() == Repeticion.NINGUNA && m >= fechaHora.toInstant().toEpochMilli()) {
+                    aviso("Tiene que ser antes de la fecha y hora del recordatorio"); return@setOnClickListener
+                }
+                Anticipacion(u, 0, m)
+            } else {
+                val n = et.text.toString().toIntOrNull() ?: 0
+                if (n < 1) { aviso("Indicá la cantidad"); return@setOnClickListener }
+                Anticipacion(u, n)
+            }
+            if (pos >= 0) anticipos[pos] = nueva else anticipos.add(nueva)
+            armarAnticipos()
+            dlg.dismiss()
+        }
+    }
 
     /** Bloqueo del control de SMS: por Ajustes Generales o por suspensión masiva. */
     private fun actualizarSms() {
@@ -1153,6 +1264,7 @@ class EditarActivity : ActividadBase() {
         estado.putIntArray("excl", excluidos.toIntArray())
         estado.putBoolean("sms", swSms.isChecked)
         estado.putBoolean("smsTocado", smsTocado)
+        estado.putString("antic", org.json.JSONArray(anticipos.map { it.aJson() }).toString())
     }
     private val seleccion = mutableSetOf<Int>()
     private val excluidos = mutableSetOf<Int>()
@@ -1230,6 +1342,7 @@ class EditarActivity : ActividadBase() {
         listaAvisos = findViewById(R.id.listaAvisos)
         swSms = findViewById(R.id.swSms)
         tvSmsBloqueo = findViewById(R.id.tvSmsBloqueo)
+        filaAnticipos = findViewById(R.id.filaAnticipos)
         val extra = findViewById<LinearLayout>(R.id.filaExtra)
         val btnBorrar = findViewById<Button>(R.id.btnBorrar)
         val btnReplicar = findViewById<Button>(R.id.btnReplicar)
@@ -1307,6 +1420,7 @@ class EditarActivity : ActividadBase() {
             swSms.isChecked = !base.sinSms
             seleccion += base.contactos ?: Contactos.defaults(this).map { it.id }
             excluidos += base.excluidos
+            anticipos += base.anticipaciones
         } else {
             cbAlarma.isChecked = Ajustes.alarmaPorDefecto(this)
             swSms.isChecked = Contactos.smsHabilitado(this) && !SuspensionSms.activa(this)
@@ -1357,7 +1471,12 @@ class EditarActivity : ActividadBase() {
             estado.getIntArray("excl")?.let { excluidos.clear(); excluidos += it.toList() }
             swSms.isChecked = estado.getBoolean("sms", swSms.isChecked)
             smsTocado = estado.getBoolean("smsTocado", false)
+            estado.getString("antic")?.let { j ->
+                val a = org.json.JSONArray(j)
+                anticipos.clear(); anticipos += List(a.length()) { Anticipacion.desdeJson(a.getJSONObject(it)) }
+            }
         }
+        armarAnticipos()
         swSms.setOnCheckedChangeListener { _, _ -> smsTocado = true; actualizarSms() }
         actualizarSms()
         actualizarBotones()
@@ -1386,6 +1505,7 @@ class EditarActivity : ActividadBase() {
         val ms = fechaHora.toInstant().toEpochMilli()
         btnFecha.text = Formato.fecha(ms)
         btnHora.text = Formato.hora(ms)
+        if (::filaAnticipos.isInitialized) armarAnticipos()
     }
 
     private fun actualizarDias() {
@@ -1395,6 +1515,7 @@ class EditarActivity : ActividadBase() {
         if (semanal && checks.none { it.isChecked }) checks[fechaHora.dayOfWeek.value - 1].isChecked = true
         filaNSemana.visibility = if (rep == Repeticion.NSEMANA) View.VISIBLE else View.GONE
         filaTerminar.visibility = if (rep == Repeticion.NINGUNA) View.GONE else View.VISIBLE
+        if (::filaAnticipos.isInitialized) armarAnticipos()
     }
 
     private fun aviso(texto: String) = Toast.makeText(this, texto, Toast.LENGTH_LONG).show()
@@ -1440,7 +1561,8 @@ class EditarActivity : ActividadBase() {
             limite = limite,
             // Si se reactiva un vencido, el conteo vuelve a cero.
             ocurrencias = if (o != null && o.activo) o.ocurrencias else 0,
-            excluidos = excluidos.filter { it in seleccion }.toMutableSet()
+            excluidos = excluidos.filter { it in seleccion }.toMutableSet(),
+            anticipaciones = anticipos.toMutableList()
         )
         val cambioFecha = o == null || ms != msInicial || rep != o.repeticion || r.dias != o.dias ||
             r.semanaMes != o.semanaMes || r.diaSemana != o.diaSemana || r.limite != o.limite
